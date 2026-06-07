@@ -2,10 +2,14 @@ import cv2
 import mediapipe as mp
 import pyautogui as pag
 
-pagFAILSAFE = True
+pag.FAILSAFE = True
 
-screen_w = 1366
-screen_h = 768
+screen_w = 2560
+screen_h = 1440
+
+sensitivity = 1.5
+prev_x, prev_y = 0, 0
+smoothing = 5
 
 mp_hands = mp.solutions.hands
 hands = mp_hands.Hands(
@@ -16,6 +20,8 @@ hands = mp_hands.Hands(
 mp_draw = mp.solutions.drawing_utils
 
 cap = cv2.VideoCapture(0)
+cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
 while True:
     success, img = cap.read()
@@ -34,8 +40,6 @@ while True:
         landmarks = hand_landmarks.landmark
         fingers = []
 
-        mp_draw.draw_landmarks(img, hand_landmarks, mp_hands.HAND_CONNECTIONS)
-
         # Thumb (flip logic above may affect this)
         fingers.append(1 if landmarks[4].x < landmarks[3].x else 0)
 
@@ -51,10 +55,14 @@ while True:
         if fingers == [0,1,0,0,0]:
             x = landmarks[8].x # index fingertip x
             y = landmarks[8].y # index fingertip y
-            screen_x = screen_w * x
-            screen_y = screen_h * y
+            screen_x = screen_w * x*sensitivity
+            screen_y = screen_h * y*sensitivity
 
-            pag.moveTo(screen_x, screen_y)
+            curr_x = prev_x + (screen_x - prev_x) / smoothing
+            curr_y = prev_y + (screen_y - prev_y) / smoothing
+
+            pag.moveTo(curr_x, curr_y)
+            prev_x, prev_y = curr_x, curr_y
     cv2.imshow("Hand Tracking", img)
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
